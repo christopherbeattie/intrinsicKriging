@@ -26,7 +26,7 @@ The main computational process is a Cholesky factorization with diagonal pivotin
                               is the posterior expectation of Z(s<sub>i</sub>) (conditioned on observations)  
                `hyCovFactL` and `yCovFactR` - hybrid representation of posterior covariance factors:   
                            `hyCovFactL` = n x n left inverse hybrid factor
-                           `hyCovFactR` = right multiplicative hybrid factor 
+                           `hyCovFactR` = right multiplicative hybrid factor   
                These are defined in such a way that when the true posterior covariance `C=L*L'` has an 
                 invertible precision then the posterior covariance factor `L=inv(hyCovFactL)*hyCovFactR`  
           `sig2est` - best quadratic unbiased estimator for variance scaling in data/observation model
@@ -37,5 +37,7 @@ The main computational process is a Cholesky factorization with diagonal pivotin
 
 - `IRFbasePost_demo.m`  is a stand-alone script that demonstrates Gaussian Process Regression 
          with an Intrinsic Prior on the same problem found in `run_IRFbasePost.m` but with a more
-         detailed graphical description of both the prior and the Paige reduction process. 
+         detailed graphical description of both the prior and the Paige reduction process.
+
+> :memo: **For details, background, and discussion on the problem formulation and solution strategies adopted here, see** [Rational approximation and intrinsic Gaussian processes (arXiv:2605.17168)](https://arxiv.org/abs/2605.17168).
 
