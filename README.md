@@ -102,5 +102,18 @@ nexttile; surf(x1,x2,reshape(draws.pred(:,1),size(x1)),EdgeColor='none'); title(
 
 This takes about 2.5 s for the 40,401 prediction locations (tested with MATLAB R2026b).
 
+> **Note on joint draws with rough variograms.** The joint draws need a pivoted Cholesky factor `Hpred` of the
+> prior covariance among prediction locations conditional on the observations. For smooth variograms such as the
+> smoothed Brownian motion above its rank stays small and essentially independent of the grid size (86-89 on
+> 51 x 51 to 201 x 201 grids). For rough variograms such as `gam = @(d) d` (Brownian motion) or `gam = @(d) d.^1.5`
+> the rank grows with the number of prediction locations, and the factorization costs O(m*rankPred^2) work and
+> O(m*rankPred) memory, so cap it with `opts.maxRankPred` (default 1000). When the cap is reached,
+> `IRFkrigPredFast` warns (`IRFkrigPredFast:rankPred`) and adds the unrepresented part of the conditional variance,
+> `draws.residVar`, as independent noise: marginal variances stay exact, but short-range correlation is partly
+> lost. Check `draws.rankPred` and `draws.maxResidVar` against `varPred`. In the example above on a 101 x 101 grid,
+> with cap 1000 the unrepresented variance is up to 8% of the largest posterior variance for `d` and 2% for
+> `d.^1.5`; raising the cap to 4000 lowers this to 4% and 0.7% but takes 120-160 s instead of about 7 s. Posterior
+> means and pointwise variances are exact for any variogram and unaffected by the cap.
+
 > :memo: **For details, background, and discussion on the problem formulation and solution strategies adopted here, see** [Rational approximation and intrinsic Gaussian processes (arXiv:2605.17168)](https://arxiv.org/abs/2605.17168).
 
