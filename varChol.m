@@ -38,7 +38,8 @@ n=size(Gamma,1);
         else
             rankG = rankG + 1;
         end
-    % Apply permutation k <-> j to A, dgA, and p
+    % Apply permutation k <-> j to A and p (dgA is recomputed from A
+    %  after each reduction step, so it need not be permuted here)
         if j ~= k
             % Permute rows and columns of A
             A([k j], :) = A([j k], :);

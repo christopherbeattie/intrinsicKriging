@@ -20,9 +20,8 @@ title(pltptr,'Gaussian Process Regression with an Intrinsic Prior (Smoothed Brow
 % ====================================================
 for caseNum=1:length(ProbSize)
     n=ProbSize(caseNum);
-    dN = 1:(n+1); dist=sqrpdist(dN(:));
-  GammaPlus = gamma_smoothed_bm(dist,BMsigma(caseNum),BMvarz); 
-  Gamma=GammaPlus(1:n,1:n);
+    dN = 1:n; dist=distmat(dN(:));
+  Gamma = gamma_smoothed_bm(dist,BMsigma(caseNum),BMvarz); 
     % ====================================================
     fprintf(['Smoothed Brownian Motion intrinsic prior: prob size=%i\n' ...
         ' Kernel SD (sigma): %4.2f, variance scale (varz): %4.2f\n Obs error variance (iid): %4.2f\n'], ...
@@ -34,7 +33,7 @@ for caseNum=1:length(ProbSize)
     invp=zeros(n,1); invp(p)=1:n; % inverse permutation to p
     F=sqrt(ObsVar(caseNum))*eye(n); % obs errors iid with var = ObsVar
     y=R(:,invp)'*randn(r,1)+F*randn(n,1); % Generate observations
-  % Assumes y(k)-y(0) ~ N(0,sigF*sigF'+R'*R) with y(0)=0
+  % Assumes y(k)-y(0) ~ N(0,F*F'+R'*R) with y(0)=0
  % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
   % Compute posterior mean and hybrid covariance
   [postMu,hyCovFactL,hyCovFactR,sig2est] = IRFbasePost(y,Gamma,F);
@@ -53,7 +52,8 @@ for caseNum=1:length(ProbSize)
 end
 % end of run_IRFbasePost
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-function D=sqrpdist(X)
+function D=distmat(X)
+% Matrix of Euclidean distances between the rows of X
 m=size(X,1);
 D=zeros(m);
 for i=1:m

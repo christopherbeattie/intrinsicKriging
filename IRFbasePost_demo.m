@@ -1,4 +1,7 @@
 function IRFbasePost_demo
+% Demonstrates Gaussian Process Regression with an intrinsic prior, with a
+% graphical display of the prior factors and of the Paige reduction carried
+% out by IRFbasePost.m.  Requires IRFbasePost.m and varChol.m on the path.
 % ====================================================
 grt=get(groot);
 FigWidth=min(grt.ScreenSize(4),grt.ScreenSize(3));
@@ -21,9 +24,8 @@ for caseNum=1:length(ProbSize)
     title(pltptr,['Smoothed Brownian Motion intrinsic prior: \sigma=' ...
         num2str(BMsigma(caseNum)) ', varz=' num2str(BMvarz) ', ProbSize=' num2str(n) ', obsVar=' ...
         num2str(ObsVar(caseNum))]);
-    dN = 1:(n+1); dist=sqrpdist(dN(:));
-  GammaPlus = gamma_smoothed_bm(dist,BMsigma(caseNum),BMvarz); 
-  Gamma=GammaPlus(1:n,1:n);
+    dN = 1:n; dist=distmat(dN(:));
+  Gamma = gamma_smoothed_bm(dist,BMsigma(caseNum),BMvarz); 
 % ====================================================
 fprintf(['Smoothed Brownian Motion intrinsic prior: prob size=%i\n' ...
     ' Kernel SD (sigma): %4.2f, variance scale (varz): %4.2f\n Obs error variance (iid): %4.2f\n'], ...
@@ -36,11 +38,22 @@ fprintf(['Smoothed Brownian Motion intrinsic prior: prob size=%i\n' ...
     F=sqrt(ObsVar(caseNum))*eye(n); % obs errors iid with var = ObsVar
      y=R(:,invp)'*randn(r,1)+F*randn(n,1); % Generate observations
   % Assumes y(k)-y(0) ~ N(0,F*F'+R'*R) with y(0)=0
-  % Compute posterior mean and hybrid covariance
- IRFbasePost_verbose(y,Gamma,F);
+  % Compute posterior mean and hybrid covariance; showProgress draws the
+  %  prior factors and the Paige reduction as IRFbasePost proceeds
+ [postMu,hyCovFactL,hyCovFactR,sig2est] = IRFbasePost(y,Gamma,F,@showProgress);
+  fprintf('  Estimator for sig^2 = %8.4e\n',sig2est);
+  nexttile(pltptr,[3 3]);
+    plot(postMu,LineWidth=4); hold on;
+    plot(y,'o');
+    title('Posterior realizations')
+  for k=1:20
+     u=postMu+hyCovFactL\(hyCovFactR*randn(size(hyCovFactR,2),1));
+     plot(u)
+  end
 end
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-function D=sqrpdist(X)
+function D=distmat(X)
+% Matrix of Euclidean distances between the rows of X
 m=size(X,1);
 D=zeros(m);
 for i=1:m
@@ -79,114 +92,38 @@ function g = gamma_smoothed_bm(d, sigma, varz)
      
 end
 
-function [postMu,hyCovFactL,hyCovFactR,sig2est] = IRFbasePost_verbose(y,Gamma,F)
-% Computes the posterior means and covariance for {Z(s_1),Z(s_2),...Z(s_n)}  
-% based on an intrisic prior defined by a variogram function gamma(s,t) and  
-% observations {y_1,y_2,...,y_n} made at locations {s_1,s_2,...,s_n} 
-% Input: y - n-vector y_i contains observation of Z(s_i) 
-%        Gamma - n x n semivariogram matrix with (i,j) entry = gamma(s_i,s_j),
-%                gamma(s,t) = E[(Z(s)-Z(t))^2]/2
-%        F - n x n matrix containing observation error covariance
-% Returns: postMu - n-vector containing posterior mean so that postMu_i  
-%                     is the posterior expectation of Z(s_i)
-%          hyCovFactL,hyCovFactR - hybrid posterior covariance factors: 
-%                hyCovFactL = n x n left inverse hybrid factor
-%                hyCovFactR = right multiplicative hybrid factor defined in
-%                    such a way that when the true covariance C=L*L' has an
-%                    invertible precision then L=inv(hyCovFactL)*hyCovFactR
-%           sig2est - best quadratic unbiased estimator for sig in model
-%                [y] = [I]*[Z] + sig*[F 0]*[u]
-%                [0]   [D]           [0 G] [v]  where u,v ~ N(0,I)
-%                                               and D(del-Gamma)D' = G*G'
-% ========================================================================
-n=size(Gamma,1); e=ones(n-1,1); 
-% Compute (upper) Cholesky factor of del*e*e'-Gamma(p,p)
-[R,p,del]=varChol(Gamma); 
-r=size(R,1); rn=min(r,n-1); 
-invp(p)=1:n; % inverse permutation to p (unshuffles effect of pivoting)
-% ====================================================
-nexttile(pltptr,[2 2]);
-  plot(R(:,invp)'); 
-  title('Columns of chol(\delta-\Gamma)');
-% ====================================================
-% Define difference operator wrt a fixed reference node s_ref = s_p(1)
-%  (the first Cholesky pivot). Rows of Do are Z(s_i)-Z(s_ref), i~=p(1),
-%  and Do acts on Z in the original (unpivoted) ordering.
-eyen=eye(n);
-Do=[eye(n-1,p(1)-1),-e,eyen(2:n,p(1)+1:end)];
-    D=Do;
-    DL=D*R(:,invp)'; % 
-    [~,Rhat]=qr(DL',"econ");
-    L=Rhat'; 
-% ====================================================
-nexttile(pltptr,[2 2]);
-    plot(L);
-    title('Columns of L=chol(D(del-Gamma)D'')');
-  fprintf('  Cholesky rank =%i \n',r);
-  fprintf('  ||L*L''-D(del-Gamma)D''||=%8.4e\n',norm(L*L'-D*(del-Gamma)*D'));
-  % 
-  [Q,RR]=qr(L,"econ");
-  QQ=Q*diag(diag(RR));
-nexttile(pltptr,[2 2]);
-    plot(QQ);
-    title('Orthogonalized and rescaled columns of L');
-
-% ====================================================
-
-M=[   y,       eye(n),   F,  zeros(n,rn); ...
-  zeros(n-1,1), D, zeros(n-1,n),    L];
-
-% ====================================================
-
-nexttile(pltptr,[3,3]);
-    spy(abs(M)>1.e-8); drawnow;
-% Paige reduction
-% Phase 1:Lower triangularize first n+2 columns of M, maintaining
-%         triangular form of covariance factors
-for i=0:n-2 % Reduce ith superdiagonal with adjacent row rotations
-    ii=max(n+2+i-1,n+2);
-    for k=n+1:-1:max(2-i,1)
-      % Zero out current (sub)diagonal entry M(k+i-1,k) 
-       [J,~]=planerot([M(k+i,k);M(k+i-1,k)]); 
-        M([k+i,k+i-1],1:k)=J*M([k+i,k+i-1],1:k); 
-      % ...possibly introducing a nonzero in cov superdiagonal 
-        jj=min(n+1+i+k,2*n+1+rn);
-        M([k+i,k+i-1],ii:jj)=J*M([k+i,k+i-1],ii:jj);
-        if showRed(caseNum), spy(abs(M)>1.e-8); drawnow; end 
- % Phase 2: If necessary, zero out new nonzero entry  
- %           in cov superdiagonal using column rotations
-     if k+i<=n+rn
-      [G,~]=planerot([M(k+i-1,n+1+k+i-1);M(k+i-1,n+1+k+i)]);
-      M(k+i-1:end,[n+1+k+i-1,n+1+k+i])=M(k+i-1:end,[n+1+k+i-1,n+1+k+i])*G';
-      if showRed(caseNum), spy(abs(M)>1.e-8); drawnow; end
-     end
-    end
-    M(1:end,n+2:n+1+i)=zeros(2*n-1,i);
-    spy(abs(M)>1.e-8); drawnow; 
-end
+function showProgress(stage,data)
+% Callback passed to IRFbasePost (nested, so it sees pltptr, showRed,
+%  caseNum, n and Gamma from IRFbasePost_demo)
+switch stage
+  case 'setup'
+    invq=zeros(1,n); invq(data.p)=1:n; % inverse permutation to p
+    nexttile(pltptr,[2 2]);
+      plot(data.R(:,invq)');
+      title('Columns of chol(\delta-\Gamma)');
+    nexttile(pltptr,[2 2]);
+      plot(data.L);
+      title('Columns of L=chol(D(del-Gamma)D'')');
+    fprintf('  Cholesky rank =%i \n',size(data.R,1));
+    fprintf('  ||L*L''-D(del-Gamma)D''||=%8.4e\n', ...
+            norm(data.L*data.L'-data.D*(data.del-Gamma)*data.D'));
+    [Q,RR]=qr(data.L,"econ");
+    QQ=Q*diag(diag(RR));
+    nexttile(pltptr,[2 2]);
+      plot(QQ);
+      title('Orthogonalized and rescaled columns of L');
+  case 'start'
+    nexttile(pltptr,[3,3]);
+      spy(abs(data)>1.e-8); drawnow;
+  case {'rowrot','colrot'}
+    % Set showRed(caseNum) true for a detailed display of each rotation
+    if showRed(caseNum), spy(abs(data)>1.e-8); drawnow; end
+  case 'sweep'
+    spy(abs(data)>1.e-8); drawnow;
+  case 'final'
     title('Paige reduction: Final tableau');
-
-hyCovFactL=M(n:end,2:n+1);
-hyCovFactR=M(n:end,2*n+1:end);
-   uhat=M(n-1,1)/M(n-1,2*n); %
-sig2est=uhat^2/(n-1); 
-postMu=hyCovFactL\(M(n:end,1)-uhat*M(n:end,2*n));
-
-% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-
-fprintf('  Estimator for sig^2 = %8.4e\n',sig2est);
-nexttile(pltptr,[3 3]);
-    plot(postMu,LineWidth=4); hold on;
-    plot(y,'o');
-    title('Posterior realizations')
-for k=1:20
-     u=postMu+hyCovFactL\(hyCovFactR*randn(rn+1,1));
-     plot(u)
 end
-
-% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-
-end % end of IRFbasePost_verbose
+end % end of showProgress
 
 end % end of IRFbasePost_demo
 

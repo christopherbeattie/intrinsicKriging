@@ -21,12 +21,12 @@ The main computational process is a Cholesky factorization with diagonal pivotin
               and observations {y<sub>1</sub>,y<sub>2</sub>,...,y<sub>n</sub>} made at locations {s<sub>1</sub>,s<sub>2</sub>,...,s<sub>n</sub>}   
     Input: `y` - the ith component, `y<sub>i</sub>`, contains (scalar) observation of Z(s<sub>i</sub>)   
          `Gamma` - an n x n variogram matrix with (i,j) entry = gamma(s<sub>i</sub>,s<sub>j</sub>)  
-          `F` - an n x n (lower triangular) matrix containing observation error covariance factor   
+          `F` - an n x n lower triangular factor of the observation error covariance, `Cov(obs error) = F*F'`   
    Returns: `postMu` - a vector containing an estimate of the posterior mean so that `postMu<sub>i</sub>`   
                               is the posterior expectation of Z(s<sub>i</sub>) (conditioned on observations)  
-               `hyCovFactL` and `yCovFactR` - hybrid representation of posterior covariance factors:   
+               `hyCovFactL` and `hyCovFactR` - hybrid representation of posterior covariance factors:   
                            `hyCovFactL` = n x n left inverse hybrid factor
-                           `hyCovFactR` = right multiplicative hybrid factor   
+                           `hyCovFactR` = n x (rn+1) right multiplicative hybrid factor, where `rn = min(r, n-1)` and `r` is the rank returned by `varChol`   
                These are defined in such a way that when the true posterior covariance `C=L*L'` has an 
                 invertible precision then the posterior covariance factor `L=inv(hyCovFactL)*hyCovFactR`  
           `sig2est` - best quadratic unbiased estimator for variance scaling in data/observation model
@@ -35,7 +35,7 @@ The main computational process is a Cholesky factorization with diagonal pivotin
            with a Brownian Motion Intrinsic Prior, it then calls `varChol.m` and `IRFbasePost.m`, and generates 
             realizations from the resulting posterior means and covariances. 
 
-- `IRFbasePost_demo.m`  is a stand-alone script that demonstrates Gaussian Process Regression 
+- `IRFbasePost_demo.m`  is a script (calling `varChol.m` and `IRFbasePost.m`) that demonstrates Gaussian Process Regression 
          with an Intrinsic Prior on the same problem found in `run_IRFbasePost.m` but with a more
          detailed graphical description of both the prior and the Paige reduction process.
 
