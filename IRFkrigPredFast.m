@@ -1,4 +1,4 @@
-function [muObs,muPred,varPred,sig2est,info] = IRFkrigPredFast(y,F,Xobs,Xpred,gam,ref,opts)
+function [muObs,muPred,varPred,sig2est,info,draws] = IRFkrigPredFast(y,F,Xobs,Xpred,gam,ref,opts)
 % Posterior means and pointwise variances of an intrinsic Gaussian process
 % at many prediction locations, without forming the IRFkrigPred tableau.
 %
@@ -31,7 +31,15 @@ function [muObs,muPred,varPred,sig2est,info] = IRFkrigPredFast(y,F,Xobs,Xpred,ga
 %                 tol   - pivoted Cholesky truncation tolerance, relative to
 %                         the largest increment variance (default n*eps)
 %                 batch - number of prediction locations per batch
-%                         (default 20000); memory is O(batch*r)
+%                         (default 20000); memory is O(batch*r) unless
+%                         draws are requested
+%               used only when the 6th output (draws) is requested:
+%                 nDraws      - number of joint posterior draws (default 20)
+%                 tolPred     - truncation tolerance for the pivoted Cholesky
+%                               factor of the conditional prior covariance
+%                               among prediction locations, relative to its
+%                               largest diagonal entry (default 1e-10)
+%                 maxRankPred - maximum rank of that factor (default 1000)
 % Returns: muObs - n-vector of posterior means at the observation locations
 %          muPred - m-vector of posterior means at the prediction locations
 %          varPred - m-vector of posterior variances at the prediction
@@ -43,8 +51,26 @@ function [muObs,muPred,varPred,sig2est,info] = IRFkrigPredFast(y,F,Xobs,Xpred,ga
 %          info - struct with fields rankObs (number of observation
 %                 pivots), ref, Lobs (posterior covariance factor at the
 %                 observation locations, as inv(hyCovFactL)*hyCovFactR)
-% For joint posterior covariances or realizations at prediction locations
-% use IRFkrigPred (feasible for moderate n+m).
+%          draws - (optional; computed only if requested) struct with fields
+%                 pred - m x nDraws joint posterior draws at the prediction
+%                        locations (for sig = 1; rescale deviations from
+%                        muPred by sqrt(sig2est) if desired)
+%                 obs  - n x nDraws draws at the observation locations,
+%                        jointly with pred
+%                 Lpred, Hpred, residVar - factors of the joint posterior
+%                        covariance at the prediction locations,
+%                          Cov = Lpred*Lpred' + Hpred*Hpred' + diag(residVar)
+%                        where Lpred = factor(p) rows above (m x (r+1)),
+%                        Hpred (m x rankPred) is a pivoted Cholesky factor of
+%                        the conditional prior covariance S among prediction
+%                        locations, and residVar is the part of diag(S) left
+%                        after truncation (added to the draws as independent
+%                        noise, so marginal variances are exact)
+%                 rankPred, maxResidVar - rank of Hpred, max(residVar)
+%               The posterior factor at the observation locations is
+%               [info.Lobs, 0], so Cov(obs,pred) = info.Lobs*Lpred'.
+%               Cost: O(m*rankPred*(r+rankPred)) work and O(m*(r+rankPred))
+%               memory, with the variogram again evaluated on demand.
 % ========================================================================
 n=length(y); y=y(:); m=size(Xpred,1);
 if size(Xobs,1)~=n
@@ -117,6 +143,10 @@ WR=W(n+1:end,n:end);               %  so only the L rows of W are needed
 % ====================================================
 % Prediction locations, in independent batches
 muPred=zeros(m,1); varPred=zeros(m,1);
+doDraws = nargout>=6;
+if doDraws  % keep the factor rows for the joint covariance
+    GpAll=zeros(m,r); LpAll=zeros(m,rn+1); gprAll=zeros(m,1); Sall=zeros(m,1);
+end
 for b0=1:batch:m
     idx=b0:min(m,b0+batch-1); Xp=Xpred(idx,:);
     gpr=gx(Xp,xr);
@@ -127,8 +157,44 @@ for b0=1:batch:m
     Lp=Lpo*WR+c;
     S=2*gpr-sum(Gp.^2,2);              % conditional prior variance
     varPred(idx)=sum(Lp.^2,2)+max(S,0);
+    if doDraws
+        GpAll(idx,:)=Gp; LpAll(idx,:)=Lp; gprAll(idx)=gpr; Sall(idx)=S;
+    end
 end
 info=struct('rankObs',r,'ref',ref,'Lobs',Lobs);
+if ~doDraws, return; end
+% ====================================================
+% Joint posterior draws.  The posterior factor rows at the prediction
+% locations are [Lpred, Spp^(1/2)], with Spp the prior covariance of the
+% prediction increments conditional on the observation increments,
+%   Spp(a,b) = K(a,b) - Gp(a,:)*Gp(b,:)',
+% i.e. the Schur complement left by the observation pivots.  Continue the
+% pivoted Cholesky factorization with pivots among the prediction locations.
+nD=getopt(opts,'nDraws',20); tolP=getopt(opts,'tolPred',1e-10);
+maxRp=min(m,getopt(opts,'maxRankPred',1000));
+dS=max(Sall,0); refS=max(dS);
+H=zeros(m,maxRp); rp=0;
+while rp<maxRp
+    [pv,j]=max(dS);
+    if pv<=tolP*refS || pv<=0, break; end
+    rp=rp+1;
+    col=gprAll+gprAll(j)-gx(Xpred,Xpred(j,:)) ...
+        - GpAll*GpAll(j,:)' - H(:,1:rp-1)*H(j,1:rp-1)';
+    H(:,rp)=col/sqrt(pv); dS=dS-H(:,rp).^2; dS(j)=0;
+end
+H=H(:,1:rp); residVar=max(dS,0);
+if rp==maxRp && max(residVar)>tolP*refS
+    warning('IRFkrigPredFast:rankPred', ...
+      ['maxRankPred = %i reached; conditional prior variance not ' ...
+       'represented by Hpred is up to %.3e (%.1e relative). Draws keep ' ...
+       'exact marginal variances but miss that part of the covariance.'], ...
+       maxRp, max(residVar), max(residVar)/refS);
+end
+Z1=randn(rn+1,nD);
+draws=struct('pred', muPred + LpAll*Z1 + H*randn(rp,nD) + sqrt(residVar).*randn(m,nD), ...
+             'obs', muObs + Lobs*Z1, ...
+             'Lpred',LpAll,'Hpred',H,'residVar',residVar, ...
+             'rankPred',rp,'maxResidVar',max(residVar));
 end % end of IRFkrigPredFast
 %
 function v=getopt(s,f,d)

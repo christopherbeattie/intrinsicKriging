@@ -1,7 +1,7 @@
 % run_IRFkrigPredFast
 % Sample Driver for IRFkrigPredFast: the 2-d test problem of run_IRFkrigPred
 % (same observations and smoothed Brownian motion intrinsic prior), with
-% posterior means and SDs on a large prediction grid
+% posterior means, SDs and joint posterior draws on a large prediction grid
 % ====================================================
 grt=get(groot);
 FigWidth=min(grt.ScreenSize(4),grt.ScreenSize(3));
@@ -14,6 +14,7 @@ BMsigma=0.25; % smoothing kernel SD for smoothed BM variogram
 BMvarz=12;    % variance scale of smoothed BM variogram (as in run_IRFkrigPred)
 ObsVar=0.01;  % observation error variance (iid)
 NumGrid=401;  % prediction grid is NumGrid x NumGrid on the unit square
+NumDraws=3;   % number of joint posterior draws to plot
 % %%%%%%%%%%%%%%%%%%%%%%%%%
 % Prediction locations: NumGrid x NumGrid grid on the unit square
 gx=linspace(0,1,NumGrid); [x1grid,x2grid]=meshgrid(gx,gx);
@@ -41,9 +42,16 @@ y=zobs+F*randn(n,1);
 tic;
 [muObs,muPred,varPred,sig2est,info] = IRFkrigPredFast(y,F,Xobs,Xpred,gam);
 tFast=toc;
+% Joint posterior draws (6th output), using the joint covariance
+tic;
+[~,~,~,~,~,draws] = IRFkrigPredFast(y,F,Xobs,Xpred,gam,[],struct('nDraws',NumDraws));
+tDraws=toc;
 % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 fprintf('  Estimator for sig^2 = %8.4e\n',sig2est);
 fprintf('  Observation pivots: %i, time: %.2f s\n',info.rankObs,tFast);
+fprintf(['  Joint draws: rank of conditional prior factor %i, ' ...
+    'max truncated variance %8.1e, time: %.2f s\n'], ...
+    draws.rankPred,draws.maxResidVar,tDraws);
 zgrid=MetaHecht(Xpred(:,1),Xpred(:,2)); % true surface on the grid
 fprintf('  RMS error of posterior mean vs true surface: %8.4e\n', ...
     sqrt(mean((muPred-zgrid).^2)));
@@ -62,26 +70,39 @@ if mod(NumGrid-1,10)==0
 end
 % ====================================================
 figure(Position=[Left Bott FigWidth FigHeight]);
-pltptr=tiledlayout(2,2);
+pltptr=tiledlayout(2,3);
 title(pltptr,['Kriging with an Intrinsic Prior (Smoothed Brownian Motion): \sigma=' ...
     num2str(BMsigma) ', varz=' num2str(BMvarz) ', obsVar=' num2str(ObsVar) ...
     ', NumObs=' num2str(n) ', NumPred=' num2str(m)]);
-nexttile(pltptr);
+nexttile(pltptr,1);
     surf(gx,gx,reshape(zgrid,NumGrid,NumGrid),EdgeColor='none'); hold on;
     plot3(x1obs,x2obs,zobs,'.k','MarkerSize',20);
     title('True surface z(x1,x2) w/ obs locations'); setview;
-nexttile(pltptr);
+nexttile(pltptr,2);
     surf(gx,gx,reshape(muPred,NumGrid,NumGrid),EdgeColor='none'); hold on;
     plot3(x1obs,x2obs,y,'.k','MarkerSize',20);
     title('Posterior mean w/ (noisy) obs'); setview;
-nexttile(pltptr);
+nexttile(pltptr,4);
     surf(gx,gx,reshape(sqrt(varPred),NumGrid,NumGrid),EdgeColor='none'); hold on;
     plot3(x1obs,x2obs,zeros(n,1),'.k','MarkerSize',20);
     title('Posterior SD (sig=1)'); setview; zlabel('SD');
-nexttile(pltptr);
+nexttile(pltptr,5);
     surf(gx,gx,reshape(muPred-zgrid,NumGrid,NumGrid),EdgeColor='none'); hold on;
     plot3(x1obs,x2obs,zeros(n,1),'.k','MarkerSize',20);
     title('Posterior mean - true surface'); setview; zlabel('error');
+nexttile(pltptr,3);
+    surf(gx,gx,reshape(draws.pred(:,1),NumGrid,NumGrid),EdgeColor='none'); hold on;
+    plot3(x1obs,x2obs,y,'.k','MarkerSize',20);
+    title('A joint posterior draw w/ (noisy) obs'); setview;
+nexttile(pltptr,6);
+  % Plot all draws on a coarse subgrid so the surfaces stay readable
+    sub=1:(NumGrid-1)/20:NumGrid; [i1,i2]=meshgrid(sub,sub); isub=sub2ind([NumGrid NumGrid],i1,i2);
+    for k=1:NumDraws
+        u=draws.pred(:,k);
+        mesh(gx(sub),gx(sub),u(isub)); hold on;
+    end
+    plot3(x1obs,x2obs,y,'.k','MarkerSize',20);
+    title(sprintf('%i joint posterior draws (21 x 21 subgrid)',NumDraws)); setview;
 % end of run_IRFkrigPredFast
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 function setview

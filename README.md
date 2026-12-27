@@ -47,11 +47,13 @@ The main computational process is a Cholesky factorization with diagonal pivotin
               prediction location is then handled independently, using increments relative to a reference observation
               location and a pivoted Cholesky factor restricted to observation pivots. It takes locations and a
               semivariogram function rather than a variogram matrix, so its work and memory grow linearly in the number
-              of prediction locations. It does not return joint posterior covariances among prediction locations;
-              use `IRFkrigPred.m` for those.
+              of prediction locations. On request (a sixth output) it also returns joint posterior draws and factors of
+              the joint posterior covariance, Cov = Lpred*Lpred' + Hpred*Hpred' + diag(residVar), where Hpred is a pivoted
+              Cholesky factor of the prior covariance among prediction locations conditional on the observation increments.
 
 - `run_IRFkrigPredFast.m` is a sample driver for `IRFkrigPredFast.m`: the problem of `run_IRFkrigPred.m` on a
-            401 x 401 prediction grid, with a consistency check against `IRFkrigPred.m` on the 11 x 11 subgrid.
+            401 x 401 prediction grid, including joint posterior draws, with a consistency check against `IRFkrigPred.m`
+            on the 11 x 11 subgrid.
 
 - `run_IRFbasePost.m` is a sample driver that generates data for a one dimensional process defined 
            with a Brownian Motion Intrinsic Prior, it then calls `varChol.m` and `IRFbasePost.m`, and generates 
