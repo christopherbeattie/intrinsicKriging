@@ -10,11 +10,12 @@ Left=grt.ScreenSize(1)+(grt.ScreenSize(3)-grt.ScreenSize(1))/4;
 Bott=grt.ScreenSize(2)+(grt.ScreenSize(4)-grt.ScreenSize(2))/8;
 close all;
 % %%%%%%%%%%%%%%%%%%%%%%%%%
-BMsigma=0.2; % smoothing kernel SD for smoothed BM variogram
-BMvarz=7;    % variance scale of smoothed BM variogram; chosen so that the
-             %  estimated noise variance sig2est*ObsVar averages ObsVar
-             %  (sig2est ~ 1) over noise draws, for this surface and BMsigma
-ObsVar=0.01; % observation error variance (iid)
+BMsigma=0.25; % smoothing kernel SD for smoothed BM variogram
+BMvarz=12;    % variance scale of smoothed BM variogram
+% (BMsigma,BMvarz) tuned for this surface: among pairs for which the
+%  estimated noise variance sig2est*ObsVar averages ObsVar (sig2est ~ 1)
+%  over noise draws, this one maximizes the average REML likelihood
+ObsVar=0.01;  % observation error variance (iid)
 % %%%%%%%%%%%%%%%%%%%%%%%%%
 % Prediction locations: 11 x 11 grid on the unit square
 gx=0:.1:1; [x1grid,x2grid]=meshgrid(gx,gx);
