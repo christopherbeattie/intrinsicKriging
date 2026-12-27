@@ -11,7 +11,9 @@ Bott=grt.ScreenSize(2)+(grt.ScreenSize(4)-grt.ScreenSize(2))/8;
 close all;
 % %%%%%%%%%%%%%%%%%%%%%%%%%
 BMsigma=0.2; % smoothing kernel SD for smoothed BM variogram
-BMvarz=2;    % variance scale of smoothed BM variogram
+BMvarz=7;    % variance scale of smoothed BM variogram; chosen so that the
+             %  estimated noise variance sig2est*ObsVar averages ObsVar
+             %  (sig2est ~ 1) over noise draws, for this surface and BMsigma
 ObsVar=0.01; % observation error variance (iid)
 % %%%%%%%%%%%%%%%%%%%%%%%%%
 % Prediction locations: 11 x 11 grid on the unit square
