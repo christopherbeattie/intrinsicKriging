@@ -8,7 +8,7 @@ that facilitate Gaussian Process Regression assuming an Intrinsic Prior defined 
 
 - `varChol.m`  computes a (potentially truncated) Cholesky factorization of a shifted variogram matrix  
 >            P'*(del*ones(n)-Gamma)P = R' * R  + residual  
-> where  `Gamma(i,j)=E[(Z(s_i)-Z(s_j))^2]` is a variogram matrix    
+> where  `Gamma(i,j)=E[(Z(s_i)-Z(s_j))^2]/2` is a (semi)variogram matrix    
 >            `del` is computed to be sufficiently large to assure positive (semi)definiteness  
 >            `P` is a permutation matrix that reflects diagonal pivoting
 >               - recorded in a permutation index vector `p` so that `P'*Gamma*P=Gamma(p,p)`
