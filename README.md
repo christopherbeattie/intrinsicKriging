@@ -42,6 +42,17 @@ The main computational process is a Cholesky factorization with diagonal pivotin
             locations, uses a smoothed Brownian motion intrinsic prior, and plots the posterior mean, posterior standard deviation
             and posterior realizations on an 11 x 11 prediction grid.
 
+- `IRFkrigPredFast.m` computes the same posterior means and pointwise posterior variances as `IRFkrigPred.m`
+              at very many prediction locations. The Paige reduction is run on the observation block only, and each
+              prediction location is then handled independently, using increments relative to a reference observation
+              location and a pivoted Cholesky factor restricted to observation pivots. It takes locations and a
+              semivariogram function rather than a variogram matrix, so its work and memory grow linearly in the number
+              of prediction locations. It does not return joint posterior covariances among prediction locations;
+              use `IRFkrigPred.m` for those.
+
+- `run_IRFkrigPredFast.m` is a sample driver for `IRFkrigPredFast.m`: the problem of `run_IRFkrigPred.m` on a
+            401 x 401 prediction grid, with a consistency check against `IRFkrigPred.m` on the 11 x 11 subgrid.
+
 - `run_IRFbasePost.m` is a sample driver that generates data for a one dimensional process defined 
            with a Brownian Motion Intrinsic Prior, it then calls `varChol.m` and `IRFbasePost.m`, and generates 
             realizations from the resulting posterior means and covariances. 
