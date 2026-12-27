@@ -63,5 +63,57 @@ The main computational process is a Cholesky factorization with diagonal pivotin
          with an Intrinsic Prior on the same problem found in `run_IRFbasePost.m` but with a more
          detailed graphical description of both the prior and the Paige reduction process.
 
+## Usage example
+
+Prediction at many locations with `IRFkrigPredFast.m`, including joint posterior draws. Requesting the sixth output
+(`draws`) adds the joint draws and the factors of the joint posterior covariance; without it the call returns only
+posterior means and pointwise variances. Draws and variances are for `sig = 1`; rescale by `sig2est` if desired.
+
+```matlab
+% Noisy observations of a test function at 50 random locations
+rng(1);
+n = 50; ObsVar = 0.01;
+Xobs = rand(n,2);
+f = @(X) sin(3*X(:,1)) + cos(2*X(:,2));
+F = sqrt(ObsVar)*eye(n);               % factor of the observation error covariance
+y = f(Xobs) + F*randn(n,1);
+
+% Prediction locations: a 201 x 201 grid on the unit square
+[x1,x2] = meshgrid(linspace(0,1,201));
+Xpred = [x1(:) x2(:)];
+
+% Intrinsic prior: smoothed Brownian motion semivariogram (sigma = 0.25, varz = 12)
+sigma = 0.25; varz = 12;
+gam = @(d) varz*(sigma/sqrt(pi)*(exp(-d.^2/(4*sigma^2))-1) + (d/2).*erf(d/(2*sigma)));
+
+% Posterior means and pointwise variances, plus 5 joint posterior draws
+opts = struct('nDraws',5);
+[muObs,muPred,varPred,sig2est,info,draws] = IRFkrigPredFast(y,F,Xobs,Xpred,gam,[],opts);
+
+% Joint posterior covariance between prediction locations i and j
+i = 1; j = 2;
+Cij = draws.Lpred(i,:)*draws.Lpred(j,:)' + draws.Hpred(i,:)*draws.Hpred(j,:)';
+
+% Plot the posterior mean and one joint draw
+tiledlayout(1,2);
+nexttile; surf(x1,x2,reshape(muPred,size(x1)),EdgeColor='none'); title('Posterior mean');
+nexttile; surf(x1,x2,reshape(draws.pred(:,1),size(x1)),EdgeColor='none'); title('A joint posterior draw');
+```
+
+This takes about 2.5 s for the 40,401 prediction locations (tested with MATLAB R2026b).
+
+> **Note on joint draws with rough variograms.** The joint draws need a pivoted Cholesky factor `Hpred` of the
+> prior covariance among prediction locations conditional on the observations. For smooth variograms such as the
+> smoothed Brownian motion above its rank stays small and essentially independent of the grid size (86-89 on
+> 51 x 51 to 201 x 201 grids). For rough variograms such as `gam = @(d) d` (Brownian motion) or `gam = @(d) d.^1.5`
+> the rank grows with the number of prediction locations, and the factorization costs O(m*rankPred^2) work and
+> O(m*rankPred) memory, so cap it with `opts.maxRankPred` (default 1000). When the cap is reached,
+> `IRFkrigPredFast` warns (`IRFkrigPredFast:rankPred`) and adds the unrepresented part of the conditional variance,
+> `draws.residVar`, as independent noise: marginal variances stay exact, but short-range correlation is partly
+> lost. Check `draws.rankPred` and `draws.maxResidVar` against `varPred`. In the example above on a 101 x 101 grid,
+> with cap 1000 the unrepresented variance is up to 8% of the largest posterior variance for `d` and 2% for
+> `d.^1.5`; raising the cap to 4000 lowers this to 4% and 0.7% but takes 120-160 s instead of about 7 s. Posterior
+> means and pointwise variances are exact for any variogram and unaffected by the cap.
+
 > :memo: **For details, background, and discussion on the problem formulation and solution strategies adopted here, see** [Rational approximation and intrinsic Gaussian processes (arXiv:2605.17168)](https://arxiv.org/abs/2605.17168).
 
