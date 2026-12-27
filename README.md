@@ -31,6 +31,17 @@ The main computational process is a Cholesky factorization with diagonal pivotin
                 invertible precision then the posterior covariance factor `L=inv(hyCovFactL)*hyCovFactR`  
           `sig2est` - best quadratic unbiased estimator for variance scaling in data/observation model
 
+- `IRFkrigPred.m` extends `IRFbasePost.m` to prediction (kriging) at many unobserved locations.
+              It takes `y` (observations at the first n locations), an (n+m) x (n+m) variogram matrix `Gamma`
+              ordered with the n observation locations first and the m prediction locations last, and `F` as in `IRFbasePost.m`.
+              It returns `postMu`, `hyCovFactL`, `hyCovFactR` and `sig2est` as in `IRFbasePost.m`, now for all n+m locations:
+              entries n+1,...,n+m of `postMu` (and rows n+1,...,n+m of `inv(hyCovFactL)*hyCovFactR`) are the predictions.
+              With m = 0 it reproduces `IRFbasePost.m`.
+
+- `run_IRFkrigPred.m` is a sample driver for `IRFkrigPred.m`: it observes a smooth 2-d test surface with noise at 20 scattered
+            locations, uses a smoothed Brownian motion intrinsic prior, and plots the posterior mean, posterior standard deviation
+            and posterior realizations on an 11 x 11 prediction grid.
+
 - `run_IRFbasePost.m` is a sample driver that generates data for a one dimensional process defined 
            with a Brownian Motion Intrinsic Prior, it then calls `varChol.m` and `IRFbasePost.m`, and generates 
             realizations from the resulting posterior means and covariances. 
