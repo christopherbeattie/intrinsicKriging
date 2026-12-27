@@ -9,7 +9,8 @@ Bott=grt.ScreenSize(2)+(grt.ScreenSize(4)-grt.ScreenSize(2))/8;
 close all;
 % %%%%%%%%%%%%%%%%%%%%%%%%%
 ProbSize=[20 20 40 40];
-BMvar=[2 5 10  10];
+BMsigma=[2 5 10  10]; % smoothing kernel SD for smoothed BM variogram
+BMvarz=12;           % variance scale of smoothed BM variogram
 ObsVar=[0.1 0.1 0.1 0.1];
 % %%%%%%%%%%%%%%%%%%%%%%%%%
 figure(Position=[Left Bott FigWidth FigHeight]);
@@ -20,12 +21,12 @@ title(pltptr,'Gaussian Process Regression with an Intrinsic Prior (Smoothed Brow
 for caseNum=1:length(ProbSize)
     n=ProbSize(caseNum);
     dN = 1:(n+1); dist=sqrpdist(dN(:));
-  GammaPlus = gamma_smoothed_bm(dist,BMvar(caseNum)); 
+  GammaPlus = gamma_smoothed_bm(dist,BMsigma(caseNum),BMvarz); 
   Gamma=GammaPlus(1:n,1:n);
     % ====================================================
     fprintf(['Smoothed Brownian Motion intrinsic prior: prob size=%i\n' ...
-        ' Prior variance: %4.2f\n Obs error variance (iid): %4.2f\n'], ...
-         n,BMvar(caseNum),ObsVar(caseNum));
+        ' Kernel SD (sigma): %4.2f, variance scale (varz): %4.2f\n Obs error variance (iid): %4.2f\n'], ...
+         n,BMsigma(caseNum),BMvarz,ObsVar(caseNum));
     % ====================================================
 % Generate observation data consistent with prior and obs error
     [R,p,del]=varChol(Gamma);
@@ -42,7 +43,7 @@ for caseNum=1:length(ProbSize)
         nexttile(pltptr);
             plot(postMu,LineWidth=4); hold on;
             plot(y,'o');
-            title(['Posterior realizations - PriorVar=' num2str(BMvar(caseNum)) ...
+            title(['Posterior realizations - \sigma=' num2str(BMsigma(caseNum)) ', varz=' num2str(BMvarz) ...
             ', ProbSize=' num2str(n) ', obsVar=' num2str(ObsVar(caseNum))])
   % Generate realizations
         for k=1:20

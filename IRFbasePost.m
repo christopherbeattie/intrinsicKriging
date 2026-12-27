@@ -3,7 +3,8 @@ function [postMu,hyCovFactL,hyCovFactR,sig2est] = IRFbasePost(y,Gamma,F)
 % based on an intrisic prior defined by a variogram function gamma(s,t) and  
 % observations {y_1,y_2,...,y_n} made at locations {s_1,s_2,...,s_n} 
 % Input: y - n-vector y_i contains observation of Z(s_i) 
-%        Gamma - n x n matrix with (i,j) entry = gamma(s_i,s_j)
+%        Gamma - n x n semivariogram matrix with (i,j) entry = gamma(s_i,s_j),
+%                gamma(s,t) = E[(Z(s)-Z(t))^2]/2
 %        F - n x n matrix containing observation error covariance
 % Returns: postMu - n-vector containing posterior mean so that postMu_i  
 %                     is the posterior expectation of Z(s_i)
@@ -23,15 +24,13 @@ n=size(Gamma,1); e=ones(n-1,1);
 [R,p,~]=varChol(Gamma); 
 r=size(R,1); rn=min(r,n-1); 
 invp(p)=1:n; % inverse permutation to p (unshuffles effect of pivoting)
-intrIndx=invp(2:end)-1; intrIndx=intrIndx(intrIndx>0);
-% Unshuffles effect of pivoting in the differences Z(s_i)-Z(s_ref)
 % ====================================================
-% Define difference operator wrt a fixed reference node s_ref  
-%  determined by the highest variance Cholesky pivot = p(1)
-eyen=eye(n);  % Difference operator acting on original ordering
+% Define difference operator wrt a fixed reference node s_ref = s_p(1)
+%  (the first Cholesky pivot). Rows of Do are Z(s_i)-Z(s_ref), i~=p(1),
+%  and Do acts on Z in the original (unpivoted) ordering.
+eyen=eye(n);
 Do=[eye(n-1,p(1)-1),-e,eyen(2:n,p(1)+1:end)];
-% Difference operator acting on pivoted ordering
-    D=Do(intrIndx,invp); 
+    D=Do;
     DL=D*R(:,invp)'; % 
     [~,Rhat]=qr(DL',"econ");
     L=Rhat'; 
